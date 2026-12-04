@@ -1,0 +1,7 @@
+{
+  "name": "viufly-relay",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "22.x" },
+  "dependencies": { "redis": "^4.7.0", "ws": "^8.18.0" }
+}
