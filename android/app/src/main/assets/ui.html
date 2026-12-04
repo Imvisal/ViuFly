@@ -1,61 +1,72 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ViuFly</title>
 <style>
-*{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;background:#F3F5FB;color:#121633;font:15px system-ui,sans-serif}
-header{background:#171A45;color:#fff;padding:28px 24px 26px;border-radius:0 0 28px 28px;overflow-wrap:anywhere}
-h1{margin:0 0 6px;font-size:30px}h1 b{color:#5EEAD4}header div{color:#C9CDF2}
-section{padding:20px;display:flex;flex-direction:column;gap:14px}
-h2{margin:8px 0 0;font-size:18px}.muted{color:#555B7E}
-input,button{font:inherit;min-height:50px;border-radius:14px;width:100%}
-input{border:1px solid #D5D9EF;padding:0 14px;background:#fff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+body{margin:0;background:#F4F6FB;color:#121633;font:14px system-ui,sans-serif;padding-bottom:84px}
+header{background:linear-gradient(140deg,#171A45,#2E37A8);color:#fff;padding:20px 20px 22px;border-radius:0 0 24px 24px}
+h1{margin:0;font-size:24px}h1 b{color:#5EEAD4}header div{color:#C9CDF2;font-size:13px;margin-top:4px;overflow-wrap:anywhere}
+section{padding:16px;display:flex;flex-direction:column;gap:12px}
+.card{background:#fff;border:1px solid #E6E9F5;border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px;overflow-wrap:anywhere}
+h2{margin:0;font-size:15px}.muted{color:#555B7E;font-size:13px;line-height:1.45}
+input,button{font:inherit;min-height:46px;border-radius:12px;width:100%}
+input{border:1px solid #D5D9EF;padding:0 12px;background:#fff}
 button{border:0;background:#3446E0;color:#fff;font-weight:600}button:active{filter:brightness(1.2)}
-.soft{background:#E6E9FF;color:#2535B8}
-.tiles{display:grid;grid-template-columns:1fr 1fr;gap:14px}.tiles button{height:120px;border-radius:22px;font-size:17px}
-.tiles svg{display:block;margin:0 auto 10px}.teal{background:#5EEAD4;color:#121633}
-.card{background:#fff;border-radius:16px;padding:14px 16px;overflow-wrap:anywhere}
+.soft{background:#E8EBFF;color:#2535B8}.teal{background:#5EEAD4;color:#121633}
+nav{position:fixed;left:12px;right:12px;bottom:12px;display:flex;gap:6px;background:#fff;padding:6px;border-radius:18px;box-shadow:0 4px 20px #12163326}
+nav button{background:none;color:#555B7E}nav button.on{background:#E8EBFF;color:#2535B8}
+.item{background:#fff;border:1px solid #E6E9F5;border-radius:12px;padding:10px 12px;overflow-wrap:anywhere}
 #error{color:#B42318}
 </style></head><body>
-<header><h1>Viu<b>Fly</b></h1><div id="status">Clipboard and files, PC to phone</div></header>
-<section id="login" hidden>
-  <div class="muted">Sign in with the same email and password as your PC. There is no sign-up and no password reset.</div>
-  <input id="email" type="email" placeholder="Email" autocapitalize="none">
-  <input id="password" type="password" placeholder="Password (10+ characters)">
-  <div id="error"></div><button id="signin">Sign in</button>
+<header><h1>Viu<b>Fly</b></h1><div id="status"></div></header>
+<section id="tabFiles">
+  <div class="card"><h2>Send and receive files</h2>
+    <div class="muted">No sign-in needed. Connect to the same Wi-Fi as your PC and type the address shown in the PC app.</div>
+    <input id="address" placeholder="e.g. 192.168.1.5:8000" aria-label="PC address" autocapitalize="none">
+    <button id="files">Connect to PC</button></div>
 </section>
-<section id="home" hidden>
-  <div class="tiles">
-    <button id="send"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>Send clipboard</button>
-    <button id="toggle" class="teal"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v9M7 6a8 8 0 1 0 10 0"/></svg><span id="power"></span></button>
+<section id="tabClip" hidden>
+  <div id="login" class="card"><h2>Sign in for clipboard sync</h2>
+    <div class="muted">Use the same email and password as your PC. There is no sign-up and no password reset.</div>
+    <input id="email" type="email" placeholder="Email" aria-label="Email" autocapitalize="none">
+    <input id="password" type="password" placeholder="Password (10+ characters)" aria-label="Password">
+    <div id="error"></div><button id="signin">Sign in</button></div>
+  <div id="signed" style="display:flex;flex-direction:column;gap:12px">
+    <div class="card"><button id="toggle"></button><button id="send">Send clipboard to PC</button>
+      <div class="muted">PC to phone is automatic. Phone to PC takes one tap, because Android blocks background apps from reading the clipboard.</div></div>
+    <div class="card"><h2>Top panel buttons</h2><div class="muted">ViuFly turns sync on or off. ViuFly Send sends what you copied.</div>
+      <button class="soft" id="tiles">Add buttons to top panel</button></div>
+    <h2>Recent</h2><div id="recent" style="display:flex;flex-direction:column;gap:8px"></div>
+    <button class="soft" id="logout">Sign out</button>
   </div>
-  <div class="muted">Text copied on the PC arrives automatically. To send from the phone, copy and tap Send. Add the ViuFly tile in Quick Settings for a quick on/off button.</div>
-  <h2>Recent</h2><div id="recent" style="display:flex;flex-direction:column;gap:10px"></div>
-  <h2>Files (same Wi-Fi)</h2>
-  <input id="address" placeholder="Address shown on PC, e.g. 192.168.1.5:8000" autocapitalize="none">
-  <button id="files">Open file transfer</button>
-  <button id="logout" class="soft">Sign out</button>
 </section>
+<nav><button class="on" data-tab="tabFiles">Files</button><button data-tab="tabClip">Clipboard</button></nav>
 <script>
 const $ = id => document.getElementById(id);
 let seen = '';
 function render() {
   const s = JSON.parse(App.state());
-  $('login').hidden = !!s.email; $('home').hidden = !s.email;
-  $('status').textContent = s.email ? s.email + ' · ' + (!s.on ? 'Sync off' : s.online ? 'Online' : 'Connecting...') : 'Clipboard and files, PC to phone';
-  $('power').textContent = s.on ? 'Sync: On' : 'Sync: Off';
+  $('login').hidden = !!s.email; $('signed').hidden = !s.email;
+  $('status').textContent = !s.email ? 'Files over Wi-Fi, clipboard over internet'
+    : s.email + ' · ' + (!s.on ? 'Sync off' : s.online ? 'Online' : 'Connecting...');
+  $('toggle').textContent = s.on ? 'Sync is on. Tap to turn off' : 'Sync is off. Tap to turn on';
+  $('toggle').className = s.on ? 'teal' : 'soft';
   if (!$('address').value && document.activeElement !== $('address')) $('address').value = s.address;
   if (s.email) { $('signin').disabled = false; $('password').value = ''; }
   const now = JSON.stringify(s.history);
   if (now === seen) return;
   seen = now;
   $('recent').replaceChildren(...(s.history.length ? s.history : ['Nothing synced yet']).map(t => {
-    const d = document.createElement('div'); d.className = 'card'; d.textContent = t.slice(0, 200); return d;
+    const d = document.createElement('div'); d.className = 'item'; d.textContent = t.slice(0, 200); return d;
   }));
 }
 function failed(message) { $('error').textContent = message; $('signin').disabled = false; }
+for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => {
+  for (const o of document.querySelectorAll('[data-tab]')) { o.classList.toggle('on', o === b); $(o.dataset.tab).hidden = o !== b; }
+};
 $('signin').onclick = () => { $('signin').disabled = true; $('error').textContent = ''; App.login($('email').value, $('password').value); };
 $('send').onclick = () => App.sendClipboard();
 $('toggle').onclick = () => App.toggle();
+$('tiles').onclick = () => App.addTiles();
 $('files').onclick = () => App.openFiles($('address').value);
 $('logout').onclick = () => { App.logout(); render(); };
 render(); setInterval(render, 800);

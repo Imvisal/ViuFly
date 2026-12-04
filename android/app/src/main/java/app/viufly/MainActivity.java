@@ -2,6 +2,9 @@ package app.viufly;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.StatusBarManager;
+import android.content.ComponentName;
+import android.graphics.drawable.Icon;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -66,6 +69,12 @@ public class MainActivity extends Activity {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
     }
 
+    @android.annotation.TargetApi(33)
+    private void addTile(Class<?> tile, String label, Runnable next) {
+        getSystemService(StatusBarManager.class).requestAddTileService(new ComponentName(this, tile), label,
+                Icon.createWithResource(this, R.drawable.ic_viufly), getMainExecutor(), result -> next.run());
+    }
+
     private class Bridge {
         @JavascriptInterface
         public String state() throws JSONException {
@@ -119,6 +128,18 @@ public class MainActivity extends Activity {
                 Intent service = new Intent(MainActivity.this, SyncService.class);
                 if (SyncService.isRunning()) stopService(service);
                 else startForegroundService(service);
+            });
+        }
+
+        /** Android 13+ can offer to add the tiles; older phones add them by editing Quick Settings. */
+        @JavascriptInterface
+        public void addTiles() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT < 33) {
+                    toast("Pull down the top panel, tap edit, then drag the ViuFly buttons up");
+                    return;
+                }
+                addTile(SyncTile.class, "ViuFly", () -> addTile(SendTile.class, "ViuFly Send", () -> { }));
             });
         }
 

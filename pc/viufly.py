@@ -7,7 +7,9 @@ import time
 from pathlib import Path
 
 import pyperclip
+import pystray
 import webview
+from PIL import Image, ImageDraw
 
 import files
 import sync
@@ -115,6 +117,16 @@ class Api:
                 pyperclip.copy(self._history[index]["text"])
                 self._last = read_clipboard()
 
+    def send_clipboard(self):
+        """Send the current clipboard on demand (window button and tray menu)."""
+        with self._lock:
+            text = read_clipboard()
+            if self._relay and text and self._relay.send(text):
+                self._last = text
+                self._add("From this PC", text)
+                return True
+            return False
+
     def clear(self):
         with self._lock:
             self._history.clear()
@@ -130,8 +142,60 @@ class Api:
             subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(files.SHARE_DIR)])
 
 
-if __name__ == "__main__":
+def tray_image():
+    image = Image.new("RGBA", (64, 64), (23, 26, 69, 255))
+    ImageDraw.Draw(image).polygon([(10, 12), (56, 32), (10, 52), (18, 36), (38, 32), (18, 28)], fill=(94, 234, 212))
+    return image
+
+
+def already_running():
+    if sys.platform != "win32":
+        return False
+    import ctypes
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    already_running.handle = kernel.CreateMutexW(None, False, "ViuFlySingleInstance")  # held until exit
+    if ctypes.get_last_error() != 183:  # ERROR_ALREADY_EXISTS
+        return False
+    ctypes.windll.user32.MessageBoxW(None, "ViuFly is already running. Look in the tray near the clock.", "ViuFly", 0)
+    return True
+
+
+def main():
+    if already_running():
+        return
     api = Api()
-    api._window = webview.create_window("ViuFly", str(UI), js_api=api, width=1100, height=720,
-                                        min_size=(820, 600))
+    window = webview.create_window("ViuFly", str(UI), js_api=api, width=780, height=500, min_size=(640, 420))
+    api._window = window
+    quitting = threading.Event()
+
+    def send(icon, item):
+        if not api.send_clipboard():
+            icon.notify("Sign in, check the connection and copy some text first.", "Not sent")
+
+    def quit_app(icon, item):
+        quitting.set()
+        icon.stop()
+        window.destroy()
+
+    icon = pystray.Icon("ViuFly", tray_image(), "ViuFly", pystray.Menu(
+        pystray.MenuItem("Open ViuFly", lambda: window.show(), default=True),
+        pystray.MenuItem("Send clipboard", send),
+        pystray.MenuItem("Clipboard sync", lambda: api.toggle(), checked=lambda item: api._sync),
+        pystray.MenuItem("Quit", quit_app),
+    ))
+
+    def on_closing():
+        if quitting.is_set():
+            return True
+        threading.Thread(target=window.hide, daemon=True).start()
+        return False  # keep running in the tray
+
+    window.events.closing += on_closing
+    icon.run_detached()
     webview.start()
+    icon.stop()
+
+
+if __name__ == "__main__":
+    main()

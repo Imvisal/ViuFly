@@ -24,6 +24,6 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install -r pc/requirements.txt pyinstaller
-      - run: pyinstaller --onefile --windowed --name ViuFly --add-data "pc/ui.html;." pc/viufly.py
+      - run: pyinstaller --onefile --windowed --name ViuFly --hidden-import pystray._win32 --add-data "pc/ui.html;." pc/viufly.py
       - uses: actions/upload-artifact@v4
         with: { name: ViuFly-Windows, path: dist/ViuFly.exe }

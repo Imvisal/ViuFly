@@ -2,76 +2,66 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ViuFly</title>
 <style>
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;height:100vh;overflow:hidden;background:#F3F5FB;color:#121633;font:14px "Segoe UI",system-ui,sans-serif}
-button,input{font:inherit}button{cursor:pointer;border:0;border-radius:12px;height:44px;padding:0 20px;background:#3446E0;color:#fff;font-weight:600;transition:filter .15s}
-button:hover{filter:brightness(1.12)}.soft{background:#E6E9FF;color:#2535B8}
-.logo{font-size:28px;font-weight:800}.logo b{color:#5EEAD4}
-#login{height:100vh;display:grid;place-items:center;background:linear-gradient(145deg,#171A45,#2B2F7A)}
-form{width:380px;background:#fff;border-radius:24px;padding:32px;display:flex;flex-direction:column;gap:12px}
-form .logo b{color:#0B8F7A}
-input{height:46px;border:1px solid #D5D9EF;border-radius:12px;padding:0 14px}
-#error{color:#B42318;min-height:18px}
-#app{display:flex;height:100vh}
-nav{width:220px;flex:none;background:#171A45;color:#fff;padding:28px 16px;display:flex;flex-direction:column;gap:8px}
-nav .logo{padding:0 12px 22px}nav button{background:none;color:#C9CDF2;text-align:left;padding:0 14px}nav button.on{background:#3446E0;color:#fff}
-.account{margin-top:auto;background:#242858;border-radius:14px;padding:14px;overflow-wrap:anywhere}
-#status{color:#5EEAD4;font-size:13px;margin:4px 0 10px}
-main{flex:1;min-width:0;overflow:auto;padding:32px}section.page{display:flex;flex-direction:column;gap:16px}
-h1{margin:0;font-size:28px}h2{margin:4px 0 0;font-size:17px}.muted{color:#555B7E}
-.row{display:flex;gap:16px;flex-wrap:wrap;align-items:stretch}
-.card{background:#fff;border-radius:18px;padding:18px 20px;box-shadow:0 2px 12px #1216330d}
-.drop{flex:1;min-width:280px;border:2px dashed #7C88EA;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:240px}
-.pin{width:270px;text-align:center;display:flex;flex-direction:column;justify-content:center;gap:10px}
-.pin strong{font-size:36px;color:#3446E0;letter-spacing:4px}
-.item{display:flex;gap:16px;align-items:center;margin-bottom:10px}.item div{flex:1;min-width:0}
-.item p{margin:0 0 4px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.head{display:flex;justify-content:space-between;align-items:center}
+body{margin:0;height:100vh;display:flex;overflow:hidden;background:#F4F6FB;color:#121633;font:13px "Segoe UI",system-ui,sans-serif}
+button,input{font:inherit}button{cursor:pointer;border:0;border-radius:9px;height:32px;padding:0 14px;background:#3446E0;color:#fff;font-weight:600}
+button:hover{filter:brightness(1.1)}button:disabled{opacity:.6}.soft{background:#E8EBFF;color:#2535B8}
+nav{width:168px;flex:none;background:#171A45;color:#fff;padding:18px 10px;display:flex;flex-direction:column;gap:4px}
+.logo{font-size:20px;font-weight:800;padding:0 10px 16px}.logo b{color:#5EEAD4}
+nav button{background:none;color:#C9CDF2;text-align:left}nav button.on{background:#3446E0;color:#fff}
+.foot{margin-top:auto;padding:0 10px;color:#8F95C8;font-size:11px}
+main{flex:1;min-width:0;overflow:auto;padding:20px 24px}
+section{display:flex;flex-direction:column;gap:12px}
+h1{margin:0;font-size:18px}h2{margin:6px 0 0;font-size:13px;color:#555B7E}.muted{color:#555B7E}
+.card{background:#fff;border:1px solid #E6E9F5;border-radius:12px;padding:12px 14px}
+.line{display:flex;align-items:center;gap:10px}.grow{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.connect{display:flex;gap:28px;flex-wrap:wrap;margin-top:10px}.connect strong{display:block;font-size:20px;color:#3446E0;margin-top:2px}
+.list{background:#fff;border:1px solid #E6E9F5;border-radius:12px}.list>div{padding:9px 14px;border-bottom:1px solid #EEF0F8}.list>div:last-child{border:0}
+form{max-width:320px;display:flex;flex-direction:column;gap:8px}input{height:34px;border:1px solid #D5D9EF;border-radius:9px;padding:0 10px}
+#error{color:#B42318}
 </style></head><body>
-<div id="login" hidden><form id="form">
-  <div class="logo">Viu<b>Fly</b></div>
-  <div class="muted">Sign in with the same email and password on your PC and phone. There is no sign-up and no password reset.</div>
-  <input id="email" type="email" placeholder="Email" required>
-  <input id="password" type="password" placeholder="Password (10+ characters)" minlength="10" required>
-  <div id="error"></div><button id="signin">Sign in</button>
-</form></div>
-<div id="app" hidden>
-  <nav><div class="logo">Viu<b>Fly</b></div>
-    <button data-page="home" class="on">Home</button><button data-page="clip">Clipboard</button>
-    <div class="account"><div id="who"></div><div id="status"></div><button class="soft" id="logout">Sign out</button></div>
-  </nav>
-  <main>
-    <section class="page" id="home"><h1>Send files</h1>
-      <div class="row">
-        <div class="card drop"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#3446E0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>
-          <b>Share files with your phone</b><button id="add">Choose files</button><button class="soft" id="folder">Open folder</button></div>
-        <div class="card pin"><span class="muted">On your phone (same Wi-Fi) open</span><b id="address"></b><span class="muted">and enter PIN</span><strong id="pin"></strong></div>
-      </div>
-      <h2>Shared files</h2><div id="files"></div>
-    </section>
-    <section class="page" id="clip" hidden>
-      <div class="head"><h1>Clipboard</h1><button id="toggle"></button></div>
-      <div class="muted">While sync is on, text you copy here goes to your phone.</div>
-      <div id="history"></div><div><button class="soft" id="clear">Clear history</button></div>
-    </section>
-  </main>
-</div>
+<nav><div class="logo">Viu<b>Fly</b></div>
+  <button data-page="home" class="on">Files</button><button data-page="clip">Clipboard</button>
+  <div class="foot">Closing the window keeps ViuFly in the tray.</div>
+</nav>
+<main>
+  <section id="home">
+    <div class="line"><h1 class="grow">Files</h1><button class="soft" id="folder">Open folder</button><button id="add">Add files</button></div>
+    <div class="card"><div class="muted">On a phone on the same Wi-Fi, open this address. No sign-in needed.</div>
+      <div class="connect"><div>Address<strong id="address"></strong></div><div>PIN<strong id="pin"></strong></div></div></div>
+    <h2>Shared files</h2><div class="list" id="files"></div>
+  </section>
+  <section id="clip" hidden>
+    <div class="line"><h1 class="grow">Clipboard</h1><span class="line" id="actions"><button class="soft" id="toggle"></button><button id="send">Send clipboard</button></span></div>
+    <form id="form">
+      <div class="muted">Sign in with the same email and password on your phone. There is no sign-up and no password reset.</div>
+      <input id="email" type="email" placeholder="Email" required>
+      <input id="password" type="password" placeholder="Password (10+ characters)" minlength="10" required>
+      <div id="error"></div><button id="signin">Sign in</button>
+    </form>
+    <div id="signed" style="display:flex;flex-direction:column;gap:12px">
+      <div class="card line"><div class="grow"><b id="who"></b><div class="muted" id="status"></div></div><button class="soft" id="logout">Sign out</button></div>
+      <div class="line"><h2 class="grow">History</h2><button class="soft" id="clear">Clear</button></div>
+      <div class="list" id="history"></div>
+    </div>
+  </section>
+</main>
 <script>
 const $ = id => document.getElementById(id);
 let seen = '';
 function el(tag, text, cls) { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; }
 function render(s) {
-  $('login').hidden = !!s.email; $('app').hidden = !s.email;
-  $('who').textContent = s.email; $('status').textContent = s.online ? 'Online' : 'Reconnecting...';
-  $('address').textContent = s.address; $('pin').textContent = s.pin;
-  $('toggle').textContent = s.sync ? 'Sync is on' : 'Sync is off';
-  $('toggle').style.background = s.sync ? '#0B6E5F' : '#555B7E';
+  $('form').hidden = !!s.email; $('signed').hidden = $('actions').hidden = !s.email;
+  $('who').textContent = s.email;
+  $('status').textContent = !s.sync ? 'Sync is paused' : s.online ? 'Online. Copied text is sent automatically.' : 'Reconnecting...';
+  $('address').textContent = s.address.replace('http://', ''); $('pin').textContent = s.pin;
+  $('toggle').textContent = s.sync ? 'Pause sync' : 'Resume sync';
   const now = JSON.stringify([s.history, s.files]);
   if (now === seen) return;
   seen = now;
-  $('files').replaceChildren(...(s.files.length ? s.files.map(n => el('div', n, 'card item')) : [el('div', 'No files yet', 'muted')]));
+  $('files').replaceChildren(...(s.files.length ? s.files.map(n => el('div', n)) : [el('div', 'No files yet', 'muted')]));
   $('history').replaceChildren(...(s.history.length ? s.history.map((h, i) => {
-    const row = el('div', '', 'card item'), body = el('div'), copy = el('button', 'Copy', 'soft');
-    body.append(el('p', h.text), el('span', h.source + ', ' + h.time, 'muted'));
+    const row = el('div', '', 'line'), body = el('div', '', 'grow'), copy = el('button', 'Copy', 'soft');
+    body.append(el('div', h.text, 'grow'), el('small', h.source + ', ' + h.time, 'muted'));
     copy.onclick = () => pywebview.api.copy(i); row.append(body, copy); return row;
   }) : [el('div', 'Nothing synced yet', 'muted')]));
 }
@@ -86,7 +76,7 @@ $('form').onsubmit = async e => {
   try { $('error').textContent = await pywebview.api.login($('email').value, $('password').value); $('password').value = ''; await refresh(); }
   finally { $('signin').disabled = false; }
 };
-for (const [id, name] of [['logout','logout'],['toggle','toggle'],['clear','clear'],['add','add_files'],['folder','open_folder']])
+for (const [id, name] of [['logout','logout'],['toggle','toggle'],['clear','clear'],['add','add_files'],['folder','open_folder'],['send','send_clipboard']])
   $(id).onclick = async () => { await pywebview.api[name](); refresh(); };
 window.addEventListener('pywebviewready', loop);
 </script></body></html>

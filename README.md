@@ -14,7 +14,10 @@ Open the **Actions** tab, pick the latest successful **Build apps** run and down
 2. Install the APK on the phone.
 3. Sign in on both with the same email and password (10+ characters). There is no sign-up or reset;
    a different password simply means the devices will not see each other.
-4. Add the **ViuFly** tile to Quick Settings.
+4. In the phone app, tap **Add buttons to top panel** (**ViuFly** on/off and **ViuFly Send**).
+
+File transfer needs no sign-in. Sign-in is only for clipboard sync. Closing the PC window keeps
+ViuFly in the system tray.
 
 ## How clipboard sync behaves
 - PC to phone is automatic while both are on.
