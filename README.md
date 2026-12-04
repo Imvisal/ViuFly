@@ -12,7 +12,8 @@ Open the **Actions** tab, pick the latest successful **Build apps** run and down
 ## Setup
 1. Run `ViuFly.exe` on the PC.
 2. Install the APK on the phone.
-3. Scan the QR code on the PC's **Pair phone** page with the phone camera, or type the code into the app.
+3. Sign in on both with the same email and password (10+ characters). There is no sign-up or reset;
+   a different password simply means the devices will not see each other.
 4. Add the **ViuFly** tile to Quick Settings.
 
 ## How clipboard sync behaves
@@ -31,6 +32,6 @@ Import this repository in Vercel and add a Redis database from the Marketplace, 
     python pc/viufly.py
 
 ## Security
-- Anyone with the pairing code can read synced text. Keep it private.
+- Anyone who knows your email and password can read synced text. Use a long password you use nowhere else.
 - File transfer uses plain HTTP. Use it only on trusted networks.
 - Turn sync off before copying passwords you do not want sent.

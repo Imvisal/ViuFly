@@ -3,7 +3,6 @@ import base64
 import hashlib
 import json
 import os
-import secrets
 import threading
 from pathlib import Path
 
@@ -14,15 +13,28 @@ CONFIG = Path.home() / ".viufly.json"
 MAX_CHARS = 20_000
 
 
-def load_secret(reset=False):
-    if not reset:
-        try:
-            return json.loads(CONFIG.read_text())["secret"]
-        except (OSError, ValueError, KeyError):
-            pass
-    secret = secrets.token_urlsafe(16)
-    CONFIG.write_text(json.dumps({"secret": secret}))
-    return secret
+def derive_secret(email, password):
+    """Same email + password on both devices gives the same room and key. Nothing is sent to a server."""
+    salt = f"viufly:{email.strip().lower()}".encode()
+    raw = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 600_000, 32)
+    return base64.urlsafe_b64encode(raw).decode().rstrip("=")
+
+
+def load_account():
+    try:
+        data = json.loads(CONFIG.read_text())
+        return data["email"], data["secret"]
+    except (OSError, ValueError, KeyError):
+        return "", ""
+
+
+def save_account(email, secret):
+    CONFIG.write_text(json.dumps({"email": email, "secret": secret}))
+    CONFIG.chmod(0o600)
+
+
+def forget_account():
+    CONFIG.unlink(missing_ok=True)
 
 
 def room_id(secret):

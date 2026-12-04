@@ -18,6 +18,8 @@ import android.os.Looper;
 import android.service.quicksettings.TileService;
 import android.widget.Toast;
 import java.security.GeneralSecurityException;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -29,17 +31,37 @@ public class SyncService extends Service {
     private static final String SERVER = "https://viufly.vercel.app/api/ws";
     private static final String CHANNEL = "sync";
     private static final int MAX_CHARS = 20000;
-    private static SyncService instance;
+    private static volatile SyncService instance;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final OkHttpClient client = new OkHttpClient.Builder().pingInterval(30, TimeUnit.SECONDS).build();
     private final Runnable reconnect = this::connect;
     private WebSocket socket;
-    private boolean online;
+    private volatile boolean online;
     private String pending;
 
     static boolean isRunning() {
         return instance != null;
+    }
+
+    static boolean isOnline() {
+        return instance != null && instance.online;
+    }
+
+    // In memory only; synced text is never written to disk.
+    private static final List<String> HISTORY = new CopyOnWriteArrayList<>();
+
+    static List<String> history() {
+        return HISTORY;
+    }
+
+    static void clearHistory() {
+        HISTORY.clear();
+    }
+
+    private static void remember(String text) {
+        HISTORY.add(0, text);
+        while (HISTORY.size() > 10) HISTORY.remove(HISTORY.size() - 1);
     }
 
     static String secret(Context c) {
@@ -83,7 +105,7 @@ public class SyncService extends Service {
             return START_NOT_STICKY;
         }
         main.removeCallbacks(reconnect);
-        connect(); // also picks up a new pairing code
+        connect(); // also picks up a changed account
         return START_STICKY;
     }
 
@@ -117,6 +139,7 @@ public class SyncService extends Service {
                         String text = Crypto.decrypt(key, message);
                         getSystemService(ClipboardManager.class)
                                 .setPrimaryClip(ClipData.newPlainText("ViuFly", text));
+                        remember(text);
                         update("Copied text from PC");
                     } catch (GeneralSecurityException | IllegalArgumentException ignored) {
                         // not encrypted with our key
@@ -154,6 +177,7 @@ public class SyncService extends Service {
         } catch (GeneralSecurityException e) {
             return false;
         }
+        remember(pending);
         pending = null;
         return true;
     }

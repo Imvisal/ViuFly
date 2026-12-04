@@ -2,157 +2,150 @@ package app.viufly;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
-import android.graphics.Color;
-import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.text.InputType;
-import android.widget.Button;
-import android.widget.EditText;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.TextView;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 import android.widget.Toast;
+import java.security.GeneralSecurityException;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 
+/** Shows assets/ui.html. Only that bundled page can reach the bridge. */
 public class MainActivity extends Activity {
-    private static final int INK = 0xFF121633, BLUE = 0xFF3446E0, TEAL = 0xFF5EEAD4, MUTED = 0xFF555B7E;
-    private EditText code, address;
+    private WebView web;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        LinearLayout page = new LinearLayout(this);
-        page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(20), dp(24), dp(20), dp(24));
-
-        text(page, "ViuFly", 30, INK).setTypeface(Typeface.DEFAULT_BOLD);
-
-        text(page, "1. Pair with your PC", 18, INK);
-        code = input(page, "Code from the PC app");
-        code.setText(SyncService.secret(this));
-        button(page, "Save code", BLUE, Color.WHITE, () -> pair(code.getText().toString().trim()));
-
-        text(page, "2. Clipboard sync", 18, INK);
-        button(page, "Turn on", TEAL, INK, () -> {
-            if (SyncService.secret(this).isEmpty()) toast("Pair first");
-            else startForegroundService(new Intent(this, SyncService.class));
+        web = new WebView(this);
+        web.getSettings().setJavaScriptEnabled(true);
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return true; // never navigate away from the bundled page
+            }
         });
-        button(page, "Turn off", 0xFFE6E9FF, BLUE, () -> stopService(new Intent(this, SyncService.class)));
-        text(page, "Copy text, then tap \"Send clipboard\" in the notification. "
-                + "To get an on/off button at the top, edit Quick Settings and add the ViuFly tile.", 14, MUTED);
+        web.addJavascriptInterface(new Bridge(), "App");
+        web.loadUrl("file:///android_asset/ui.html");
 
-        text(page, "3. Send files (same Wi-Fi)", 18, INK);
-        address = input(page, "Address shown on the PC, e.g. 192.168.1.5:8000");
-        address.setText(getPreferences(MODE_PRIVATE).getString("address", ""));
-        button(page, "Open file transfer", BLUE, Color.WHITE, this::openFiles);
-
-        ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(0xFFF3F5FB);
-        scroll.setFitsSystemWindows(true);
-        scroll.addView(page);
-        setContentView(scroll);
-        getWindow().getDecorView().setSystemUiVisibility(android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(0xFF171A45);
+        root.setFitsSystemWindows(true);
+        root.addView(web);
+        setContentView(root);
 
         if (Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 1);
         }
-        if (state == null) handleLink(getIntent());
     }
 
     @Override
-    protected void onNewIntent(Intent intent) {
-        super.onNewIntent(intent);
-        handleLink(intent);
+    protected void onDestroy() {
+        web.destroy();
+        super.onDestroy();
     }
 
-    /** QR code opened from the camera. Ask first, because any app or web page can send such a link. */
-    private void handleLink(Intent intent) {
-        Uri link = intent.getData();
-        if (link == null || !"viufly".equals(link.getScheme())) return;
-        String key = link.getQueryParameter("k");
-        if (key == null) return;
-        new AlertDialog.Builder(this)
-                .setTitle("Pair with this PC?")
-                .setMessage("Only accept if you just scanned the code on your own PC.")
-                .setPositiveButton("Pair", (d, w) -> pair(key))
-                .setNegativeButton("Cancel", null)
-                .show();
-    }
-
-    private void pair(String key) {
-        if (!key.matches("[A-Za-z0-9_-]{22}")) {
-            toast("That code is not valid");
-            return;
-        }
-        getSharedPreferences("viufly", MODE_PRIVATE).edit().putString("secret", key).apply();
-        code.setText(key);
-        startForegroundService(new Intent(this, SyncService.class));
-        toast("Paired");
-    }
-
-    private void openFiles() {
-        String url = address.getText().toString().trim().replaceFirst("^https?://", "");
-        if (url.isEmpty()) {
-            toast("Enter the address first");
-            return;
-        }
-        getPreferences(MODE_PRIVATE).edit().putString("address", url).apply();
-        try {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("http://" + url)));
-        } catch (ActivityNotFoundException e) {
-            toast("No browser found");
-        }
-    }
-
-    private int dp(int value) {
-        return Math.round(value * getResources().getDisplayMetrics().density);
-    }
-
-    private void add(LinearLayout page, android.view.View view) {
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-        params.topMargin = dp(12);
-        page.addView(view, params);
-    }
-
-    private TextView text(LinearLayout page, String value, int size, int colour) {
-        TextView view = new TextView(this);
-        view.setText(value);
-        view.setTextSize(size);
-        view.setTextColor(colour);
-        add(page, view);
-        return view;
-    }
-
-    private EditText input(LinearLayout page, String hint) {
-        EditText view = new EditText(this);
-        view.setHint(hint);
-        view.setTextSize(14);
-        view.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        add(page, view);
-        return view;
-    }
-
-    private void button(LinearLayout page, String label, int background, int colour, Runnable action) {
-        Button view = new Button(this);
-        view.setText(label);
-        view.setAllCaps(false);
-        view.setTextColor(colour);
-        GradientDrawable shape = new GradientDrawable();
-        shape.setColor(background);
-        shape.setCornerRadius(dp(14));
-        view.setBackground(shape);
-        view.setOnClickListener(v -> action.run());
-        add(page, view);
+    private SharedPreferences prefs() {
+        return getSharedPreferences("viufly", MODE_PRIVATE);
     }
 
     private void toast(String message) {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+    }
+
+    private class Bridge {
+        @JavascriptInterface
+        public String state() throws JSONException {
+            String secret = SyncService.secret(MainActivity.this);
+            return new JSONObject()
+                    .put("email", secret.isEmpty() ? "" : prefs().getString("email", ""))
+                    .put("on", SyncService.isRunning())
+                    .put("online", SyncService.isOnline())
+                    .put("address", prefs().getString("address", ""))
+                    .put("history", new JSONArray(SyncService.history()))
+                    .toString();
+        }
+
+        @JavascriptInterface
+        public void login(String email, String password) {
+            String name = email.trim().toLowerCase(java.util.Locale.ROOT);
+            if (!name.contains("@") || password.length() < 10) {
+                fail("Enter an email and a password of at least 10 characters.");
+                return;
+            }
+            new Thread(() -> {
+                try {
+                    String secret = Crypto.deriveSecret(name, password);
+                    runOnUiThread(() -> {
+                        prefs().edit().putString("email", name).putString("secret", secret).apply();
+                        startForegroundService(new Intent(MainActivity.this, SyncService.class));
+                    });
+                } catch (GeneralSecurityException e) {
+                    runOnUiThread(() -> fail("Sign in failed on this phone."));
+                }
+            }).start();
+        }
+
+        private void fail(String message) {
+            runOnUiThread(() -> web.evaluateJavascript("failed(" + JSONObject.quote(message) + ")", null));
+        }
+
+        @JavascriptInterface
+        public void logout() {
+            // commit first so the page sees the signed-out state immediately
+            prefs().edit().remove("email").remove("secret").commit();
+            runOnUiThread(() -> {
+                stopService(new Intent(MainActivity.this, SyncService.class));
+                SyncService.clearHistory();
+            });
+        }
+
+        @JavascriptInterface
+        public void toggle() {
+            runOnUiThread(() -> {
+                Intent service = new Intent(MainActivity.this, SyncService.class);
+                if (SyncService.isRunning()) stopService(service);
+                else startForegroundService(service);
+            });
+        }
+
+        @JavascriptInterface
+        public void sendClipboard() {
+            runOnUiThread(() -> {
+                ClipData clip = getSystemService(ClipboardManager.class).getPrimaryClip();
+                CharSequence text = clip == null || clip.getItemCount() == 0 ? null : clip.getItemAt(0).getText();
+                SyncService.send(MainActivity.this, text == null ? null : text.toString());
+            });
+        }
+
+        @JavascriptInterface
+        public void openFiles(String address) {
+            runOnUiThread(() -> {
+                String url = address.trim().replaceFirst("^https?://", "");
+                if (url.isEmpty()) {
+                    toast("Enter the address first");
+                    return;
+                }
+                prefs().edit().putString("address", url).apply();
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("http://" + url)));
+                } catch (ActivityNotFoundException e) {
+                    toast("No browser found");
+                }
+            });
+        }
     }
 }

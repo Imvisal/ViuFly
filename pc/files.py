@@ -22,11 +22,13 @@ failed = {}  # ip -> wrong PIN count
 PAGE = """<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>ViuFly</title>
 <style>
-body{font-family:system-ui,sans-serif;max-width:600px;margin:auto;padding:16px;background:#f4f5f7;color:#222}
-.box{background:#fff;border-radius:12px;padding:16px;margin-bottom:12px}
-input,button{font-size:16px;padding:10px;margin:4px 0;max-width:100%}
-button{background:#2563eb;color:#fff;border:0;border-radius:8px}
-progress{width:100%}li{margin:10px 0;word-break:break-all}
+body{font-family:system-ui,sans-serif;max-width:600px;margin:auto;padding:16px;background:#F3F5FB;color:#121633}
+h2{background:#171A45;color:#fff;padding:20px;border-radius:20px}
+.box{background:#fff;border-radius:18px;padding:18px;margin-bottom:14px;box-shadow:0 2px 12px #1216330d}
+input,button{font-size:16px;padding:12px;margin:4px 0;max-width:100%;box-sizing:border-box}
+input:not([type=file]){border:1px solid #D5D9EF;border-radius:12px}
+button{background:#3446E0;color:#fff;border:0;border-radius:12px;font-weight:600}
+progress{width:100%;accent-color:#3446E0}a{color:#3446E0}li{margin:12px 0;word-break:break-all}
 </style></head><body><h2>ViuFly</h2>__BODY__</body></html>"""
 
 LOGIN = """<form class="box" method="post" action="/login">

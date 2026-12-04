@@ -7,13 +7,23 @@ import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.Base64;
 import javax.crypto.Cipher;
+import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.PBEKeySpec;
 import javax.crypto.spec.SecretKeySpec;
 
 /** Must stay compatible with pc/sync.py. */
 final class Crypto {
     private static byte[] sha256(String s) throws GeneralSecurityException {
         return MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Slow on purpose, to make password guessing expensive. */
+    static String deriveSecret(String email, String password) throws GeneralSecurityException {
+        PBEKeySpec spec = new PBEKeySpec(password.toCharArray(),
+                ("viufly:" + email).getBytes(StandardCharsets.UTF_8), 600_000, 256);
+        byte[] raw = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded();
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
     }
 
     static String roomId(String secret) throws GeneralSecurityException {

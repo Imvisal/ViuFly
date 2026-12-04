@@ -1,137 +1,126 @@
 """ViuFly desktop app: clipboard sync (internet) and file transfer (local Wi-Fi)."""
 import os
-import queue
 import subprocess
 import sys
 import threading
-import tkinter as tk
-from tkinter import filedialog, messagebox
+import time
+from pathlib import Path
 
-import qrcode
-from PIL import ImageTk
+import pyperclip
+import webview
 
 import files
 import sync
 
-BG, CARD, SIDE, INK, MUTED = "#F3F5FB", "#FFFFFF", "#171A45", "#121633", "#555B7E"
-BLUE, TEAL, GREEN = "#3446E0", "#5EEAD4", "#0B6E5F"
+UI = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "ui.html"
 
 
-def button(parent, text, command, bg=BLUE, fg="white"):
-    return tk.Button(parent, text=text, command=command, bg=bg, fg=fg, activebackground=bg,
-                     activeforeground=fg, relief="flat", bd=0, padx=16, pady=8,
-                     font=("Segoe UI", 10, "bold"), cursor="hand2")
+def read_clipboard():
+    try:
+        return pyperclip.paste() or ""
+    except pyperclip.PyperclipException:  # clipboard busy
+        return ""
 
 
-def label(parent, text="", size=10, color=INK, bold=False, **kw):
-    return tk.Label(parent, text=text, bg=parent["bg"], fg=color,
-                    font=("Segoe UI", size, "bold" if bold else "normal"), **kw)
+class Api:
+    """Methods called from ui.html. Underscore attributes are not exposed to the page."""
 
-
-class App(tk.Tk):
     def __init__(self):
-        super().__init__()
-        self.title("ViuFly")
-        self.geometry("900x620")
-        self.minsize(760, 560)
-        self.configure(bg=BG)
-        self.events = queue.Queue()  # network threads -> UI thread
-        self.last_clip = self.read_clipboard()
-        self.history = []
-        self.sync_on = True
-        self.server = files.start()
-        self.secret = sync.load_secret()
+        self._lock = threading.RLock()
+        self._relay = None
+        self._online = False
+        self._sync = True
+        self._history = []
+        self._last = read_clipboard()
+        self._window = None
+        self._server = files.start()
+        self._email, secret = sync.load_account()
+        if secret:
+            self._connect(secret)
+        threading.Thread(target=self._watch, daemon=True).start()
 
-        side = tk.Frame(self, bg=SIDE, width=180)
-        side.pack(side="left", fill="y")
-        side.pack_propagate(False)
-        label(side, "ViuFly", 20, TEAL, True).pack(pady=24)
-        body = tk.Frame(self, bg=BG)
-        body.pack(side="left", fill="both", expand=True, padx=24, pady=20)
-        self.pages = {}
-        for name, build in (("Home", self.build_home), ("Clipboard", self.build_clipboard),
-                            ("Pair phone", self.build_pair)):
-            self.pages[name] = tk.Frame(body, bg=BG)
-            build(self.pages[name])
-            button(side, name, lambda n=name: self.show(n), SIDE).pack(fill="x", padx=12, pady=3)
-        self.status = label(side, "Connecting...", 9, "#C9CDF2")
-        self.status.pack(side="bottom", pady=16)
-        self.show("Home")
+    def _connect(self, secret):
+        relay = sync.Relay(secret, lambda t: self._receive(relay, t), lambda up: self._state_changed(relay, up))
+        self._relay = relay
 
-        self.relay = self.new_relay()
-        self.protocol("WM_DELETE_WINDOW", self.close)
-        self.after(500, self.tick)
+    def _state_changed(self, relay, up):
+        if relay is self._relay or self._relay is None:
+            self._online = up
 
-    # pages
-    def show(self, name):
-        for page in self.pages.values():
-            page.pack_forget()
-        self.pages[name].pack(fill="both", expand=True)
+    def _receive(self, relay, text):
+        with self._lock:
+            if relay is self._relay and self._sync:
+                try:
+                    pyperclip.copy(text)
+                except pyperclip.PyperclipException:
+                    return
+                self._last = read_clipboard()  # do not echo it back
+                self._add("From phone", text)
 
-    def build_home(self, page):
-        label(page, "Send files", 18, bold=True).pack(anchor="w")
-        card = tk.Frame(page, bg=CARD, padx=20, pady=16)
-        card.pack(fill="x", pady=12)
-        label(card, "Phone and PC must be on the same Wi-Fi. Open this address on the phone:",
-              color=MUTED).pack(anchor="w")
-        label(card, f"http://{files.local_ip()}:{self.server.server_port}", 15, BLUE, True).pack(anchor="w", pady=4)
-        label(card, f"PIN: {files.PIN}", 22, BLUE, True).pack(anchor="w")
-        row = tk.Frame(page, bg=BG)
-        row.pack(fill="x")
-        button(row, "Choose files to send", self.add_files).pack(side="left")
-        button(row, "Open folder", self.open_folder, "#E6E9FF", "#2535B8").pack(side="left", padx=8)
-        label(page, "Shared files", 12, bold=True).pack(anchor="w", pady=(16, 4))
-        self.file_list = tk.Listbox(page, relief="flat", bg=CARD, fg=INK, font=("Segoe UI", 10))
-        self.file_list.pack(fill="both", expand=True)
+    def _add(self, source, text):
+        self._history.insert(0, {"source": source, "text": text, "time": time.strftime("%H:%M")})
+        del self._history[30:]
 
-    def build_clipboard(self, page):
-        label(page, "Clipboard", 18, bold=True).pack(anchor="w")
-        label(page, "While sync is on, text you copy here is sent to your phone.", color=MUTED).pack(anchor="w")
-        self.toggle = button(page, "Sync is on", self.toggle_sync, GREEN)
-        self.toggle.pack(anchor="w", pady=10)
-        self.clip_list = tk.Listbox(page, relief="flat", bg=CARD, fg=INK, font=("Segoe UI", 10))
-        self.clip_list.pack(fill="both", expand=True)
-        row = tk.Frame(page, bg=BG)
-        row.pack(fill="x", pady=8)
-        button(row, "Copy selected", self.copy_selected).pack(side="left")
-        button(row, "Clear history", self.clear_history, "#E6E9FF", "#2535B8").pack(side="left", padx=8)
+    def _watch(self):
+        while True:
+            with self._lock:
+                if self._relay and self._sync:
+                    text = read_clipboard()
+                    if text and text != self._last:
+                        self._last = text
+                        if self._relay.send(text):
+                            self._add("From this PC", text)
+            time.sleep(0.7)
 
-    def build_pair(self, page):
-        label(page, "Pair phone", 18, bold=True).pack(anchor="w")
-        label(page, "Scan with the phone camera, or copy the code into the ViuFly app.\n"
-                    "Anyone who has this code can read your synced clipboard. Keep it private.",
-              color=MUTED, justify="left").pack(anchor="w", pady=6)
-        self.qr = tk.Label(page, bg=BG)
-        self.qr.pack(pady=8)
-        self.code = tk.Entry(page, justify="center", font=("Consolas", 12), width=30, relief="flat")
-        self.code.pack()
-        button(page, "New code (unpairs old phone)", self.reset_pair).pack(pady=12)
-        self.draw_pair()
+    def state(self):
+        with self._lock:
+            return {
+                "email": self._email if self._relay else "",
+                "online": self._online,
+                "sync": self._sync,
+                "history": list(self._history),
+                "files": files.names(),
+                "address": f"http://{files.local_ip()}:{self._server.server_port}",
+                "pin": files.PIN,
+            }
 
-    def draw_pair(self):
-        image = qrcode.make(f"viufly://pair?k={self.secret}").get_image().resize((240, 240))
-        self.qr.image = ImageTk.PhotoImage(image)
-        self.qr.configure(image=self.qr.image)
-        self.code.configure(state="normal")
-        self.code.delete(0, "end")
-        self.code.insert(0, self.secret)
-        self.code.configure(state="readonly")
+    def login(self, email, password):
+        email = email.strip().lower()
+        if "@" not in email or len(password) < 10:
+            return "Enter an email and a password of at least 10 characters."
+        secret = sync.derive_secret(email, password)
+        with self._lock:
+            sync.save_account(email, secret)
+            self._email, self._last = email, read_clipboard()
+            self._connect(secret)
+        return ""
 
-    # actions
-    def new_relay(self):
-        return sync.Relay(self.secret,
-                          lambda text: self.events.put(("text", text)),
-                          lambda up: self.events.put(("state", up)))
+    def logout(self):
+        with self._lock:
+            relay, self._relay = self._relay, None
+            self._email, self._online = "", False
+            self._history.clear()
+            sync.forget_account()
+        if relay:
+            relay.stop()
 
-    def reset_pair(self):
-        if messagebox.askyesno("ViuFly", "Create a new code? The paired phone must pair again."):
-            self.relay.stop()
-            self.secret = sync.load_secret(reset=True)
-            self.relay = self.new_relay()
-            self.draw_pair()
+    def toggle(self):
+        with self._lock:
+            self._sync = not self._sync
+            self._last = read_clipboard()  # never send what was copied while paused
+
+    def copy(self, index):
+        with self._lock:
+            if 0 <= index < len(self._history):
+                pyperclip.copy(self._history[index]["text"])
+                self._last = read_clipboard()
+
+    def clear(self):
+        with self._lock:
+            self._history.clear()
 
     def add_files(self):
-        for path in filedialog.askopenfilenames():
+        for path in self._window.create_file_dialog(webview.OPEN_DIALOG, allow_multiple=True) or []:
             threading.Thread(target=files.add, args=(path,), daemon=True).start()
 
     def open_folder(self):
@@ -140,63 +129,9 @@ class App(tk.Tk):
         else:
             subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(files.SHARE_DIR)])
 
-    def toggle_sync(self):
-        self.sync_on = not self.sync_on
-        self.last_clip = self.read_clipboard()  # never send what was copied while paused
-        colour = GREEN if self.sync_on else MUTED
-        self.toggle.configure(text="Sync is on" if self.sync_on else "Sync is off",
-                              bg=colour, activebackground=colour)
-
-    def read_clipboard(self):
-        try:
-            return self.clipboard_get()
-        except tk.TclError:  # empty or not text
-            return ""
-
-    def write_clipboard(self, text):
-        self.clipboard_clear()
-        self.clipboard_append(text)
-        self.last_clip = text  # avoid echoing it back
-
-    def add_history(self, source, text):
-        self.history.insert(0, text)
-        self.clip_list.insert(0, f"{source}:  {' '.join(text.split())[:90]}")
-        del self.history[30:]
-        self.clip_list.delete(30, "end")
-
-    def copy_selected(self):
-        if self.clip_list.curselection():
-            self.write_clipboard(self.history[self.clip_list.curselection()[0]])
-
-    def clear_history(self):
-        self.history.clear()
-        self.clip_list.delete(0, "end")
-
-    def tick(self):
-        while not self.events.empty():
-            kind, value = self.events.get()
-            if kind == "state":
-                self.status.configure(text="Online" if value else "Reconnecting...")
-            elif self.sync_on:
-                self.write_clipboard(value)
-                self.add_history("Phone", value)
-        if self.sync_on:
-            text = self.read_clipboard()
-            if text and text != self.last_clip:
-                self.last_clip = text
-                if self.relay.send(text):
-                    self.add_history("This PC", text)
-        names = tuple(files.names())
-        if names != self.file_list.get(0, "end"):
-            self.file_list.delete(0, "end")
-            self.file_list.insert("end", *names)
-        self.after(700, self.tick)
-
-    def close(self):
-        self.relay.stop()
-        self.server.shutdown()
-        self.destroy()
-
 
 if __name__ == "__main__":
-    App().mainloop()
+    api = Api()
+    api._window = webview.create_window("ViuFly", str(UI), js_api=api, width=1100, height=720,
+                                        min_size=(820, 600))
+    webview.start()

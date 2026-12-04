@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ViuFly</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#F3F5FB;color:#121633;font:15px system-ui,sans-serif}
+header{background:#171A45;color:#fff;padding:28px 24px 26px;border-radius:0 0 28px 28px;overflow-wrap:anywhere}
+h1{margin:0 0 6px;font-size:30px}h1 b{color:#5EEAD4}header div{color:#C9CDF2}
+section{padding:20px;display:flex;flex-direction:column;gap:14px}
+h2{margin:8px 0 0;font-size:18px}.muted{color:#555B7E}
+input,button{font:inherit;min-height:50px;border-radius:14px;width:100%}
+input{border:1px solid #D5D9EF;padding:0 14px;background:#fff}
+button{border:0;background:#3446E0;color:#fff;font-weight:600}button:active{filter:brightness(1.2)}
+.soft{background:#E6E9FF;color:#2535B8}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:14px}.tiles button{height:120px;border-radius:22px;font-size:17px}
+.tiles svg{display:block;margin:0 auto 10px}.teal{background:#5EEAD4;color:#121633}
+.card{background:#fff;border-radius:16px;padding:14px 16px;overflow-wrap:anywhere}
+#error{color:#B42318}
+</style></head><body>
+<header><h1>Viu<b>Fly</b></h1><div id="status">Clipboard and files, PC to phone</div></header>
+<section id="login" hidden>
+  <div class="muted">Sign in with the same email and password as your PC. There is no sign-up and no password reset.</div>
+  <input id="email" type="email" placeholder="Email" autocapitalize="none">
+  <input id="password" type="password" placeholder="Password (10+ characters)">
+  <div id="error"></div><button id="signin">Sign in</button>
+</section>
+<section id="home" hidden>
+  <div class="tiles">
+    <button id="send"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>Send clipboard</button>
+    <button id="toggle" class="teal"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v9M7 6a8 8 0 1 0 10 0"/></svg><span id="power"></span></button>
+  </div>
+  <div class="muted">Text copied on the PC arrives automatically. To send from the phone, copy and tap Send. Add the ViuFly tile in Quick Settings for a quick on/off button.</div>
+  <h2>Recent</h2><div id="recent" style="display:flex;flex-direction:column;gap:10px"></div>
+  <h2>Files (same Wi-Fi)</h2>
+  <input id="address" placeholder="Address shown on PC, e.g. 192.168.1.5:8000" autocapitalize="none">
+  <button id="files">Open file transfer</button>
+  <button id="logout" class="soft">Sign out</button>
+</section>
+<script>
+const $ = id => document.getElementById(id);
+let seen = '';
+function render() {
+  const s = JSON.parse(App.state());
+  $('login').hidden = !!s.email; $('home').hidden = !s.email;
+  $('status').textContent = s.email ? s.email + ' · ' + (!s.on ? 'Sync off' : s.online ? 'Online' : 'Connecting...') : 'Clipboard and files, PC to phone';
+  $('power').textContent = s.on ? 'Sync: On' : 'Sync: Off';
+  if (!$('address').value && document.activeElement !== $('address')) $('address').value = s.address;
+  if (s.email) { $('signin').disabled = false; $('password').value = ''; }
+  const now = JSON.stringify(s.history);
+  if (now === seen) return;
+  seen = now;
+  $('recent').replaceChildren(...(s.history.length ? s.history : ['Nothing synced yet']).map(t => {
+    const d = document.createElement('div'); d.className = 'card'; d.textContent = t.slice(0, 200); return d;
+  }));
+}
+function failed(message) { $('error').textContent = message; $('signin').disabled = false; }
+$('signin').onclick = () => { $('signin').disabled = true; $('error').textContent = ''; App.login($('email').value, $('password').value); };
+$('send').onclick = () => App.sendClipboard();
+$('toggle').onclick = () => App.toggle();
+$('files').onclick = () => App.openFiles($('address').value);
+$('logout').onclick = () => { App.logout(); render(); };
+render(); setInterval(render, 800);
+</script></body></html>
